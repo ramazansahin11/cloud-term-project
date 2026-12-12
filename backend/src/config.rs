@@ -8,6 +8,8 @@ pub struct Config {
     pub cosmos_container: String,
     pub s3_bucket: String,
     pub aws_region: String,
+    pub entra_tenant_id: String,
+    pub entra_client_id: String,
 }
 
 impl Config {
@@ -18,7 +20,7 @@ impl Config {
                 .and_then(|p| p.parse().ok())
                 .unwrap_or(8080),
             webhook_secret: std::env::var("WEBHOOK_SECRET")
-                .unwrap_or_else(|_| "dev-secret".to_string()),
+                .expect("WEBHOOK_SECRET ortam değişkeni gerekli"),
             cosmos_endpoint: std::env::var("COSMOS_ENDPOINT")
                 .expect("COSMOS_ENDPOINT ortam değişkeni gerekli"),
             cosmos_key: std::env::var("COSMOS_KEY")
@@ -29,6 +31,10 @@ impl Config {
             s3_bucket: std::env::var("S3_BUCKET")
                 .unwrap_or_else(|_| "cse415-app-uploads-401448503003".to_string()),
             aws_region: std::env::var("AWS_REGION").unwrap_or_else(|_| "eu-central-1".to_string()),
+            entra_tenant_id: std::env::var("ENTRA_TENANT_ID")
+                .expect("ENTRA_TENANT_ID ortam değişkeni gerekli"),
+            entra_client_id: std::env::var("ENTRA_CLIENT_ID")
+                .expect("ENTRA_CLIENT_ID ortam değişkeni gerekli"),
         }
     }
 }

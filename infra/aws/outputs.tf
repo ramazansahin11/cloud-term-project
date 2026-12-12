@@ -9,3 +9,7 @@ output "lambda_function_name" {
 output "webhook_secret_arn" {
   value = aws_secretsmanager_secret.webhook_secret.arn
 }
+
+output "s3_uploader_iam_user" {
+  value = aws_iam_user.s3_uploader.name
+}

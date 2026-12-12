@@ -1,6 +1,6 @@
 use axum::{
     extract::{Path, State},
-    http::{HeaderMap, StatusCode},
+    http::StatusCode,
     Json,
 };
 use chrono::Utc;
@@ -9,24 +9,13 @@ use std::collections::HashMap;
 use uuid::Uuid;
 
 use crate::{
+    auth::AuthUser,
     models::{
         CreateSurveyRequest, OptionStat, Question, QuestionResult, QuestionType, Survey,
         SurveyResultsResponse, VoteRecord, VoteRequest,
     },
     state::AppState,
 };
-
-fn require_user(headers: &HeaderMap) -> Result<String, (StatusCode, String)> {
-    headers
-        .get("x-user-id")
-        .and_then(|v| v.to_str().ok())
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
-        .ok_or((
-            StatusCode::UNAUTHORIZED,
-            "Bu işlem için Entra ID ile giriş yapmalısınız.".to_string(),
-        ))
-}
 
 pub fn build_survey(user_id: String, req: CreateSurveyRequest) -> Survey {
     let questions = req
@@ -59,12 +48,10 @@ pub fn build_survey(user_id: String, req: CreateSurveyRequest) -> Survey {
 
 pub async fn create_survey(
     State(state): State<AppState>,
-    headers: HeaderMap,
+    user: AuthUser,
     Json(payload): Json<CreateSurveyRequest>,
 ) -> Result<(StatusCode, Json<Survey>), (StatusCode, String)> {
-    let user_id = require_user(&headers)?;
-
-    let survey = build_survey(user_id, payload);
+    let survey = build_survey(user.user_id, payload);
     state
         .cosmos
         .create_item(&survey.user_id, &survey)
@@ -76,15 +63,13 @@ pub async fn create_survey(
 
 pub async fn list_surveys(
     State(state): State<AppState>,
-    headers: HeaderMap,
+    user: AuthUser,
 ) -> Result<Json<Vec<Survey>>, (StatusCode, String)> {
-    let user_id = require_user(&headers)?;
-
     let mut surveys: Vec<Survey> = state
         .cosmos
         .query_items(
             "SELECT * FROM c WHERE c.doc_type = 'survey' AND (c.userId = @userId OR c.userId = 'lambda-import')",
-            vec![("@userId", json!(user_id))],
+            vec![("@userId", json!(user.user_id))],
         )
         .await
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
@@ -150,11 +135,9 @@ pub async fn submit_vote(
 
 pub async fn get_survey_results(
     State(state): State<AppState>,
-    headers: HeaderMap,
+    user: AuthUser,
     Path(id): Path<String>,
 ) -> Result<Json<SurveyResultsResponse>, (StatusCode, String)> {
-    let user_id = require_user(&headers)?;
-
     let mut surveys: Vec<Survey> = state
         .cosmos
         .query_items(
@@ -168,7 +151,7 @@ pub async fn get_survey_results(
         .pop()
         .ok_or((StatusCode::NOT_FOUND, "Anket bulunamadı".to_string()))?;
 
-    if survey.user_id != user_id && survey.user_id != "lambda-import" {
+    if survey.user_id != user.user_id && survey.user_id != "lambda-import" {
         return Err((
             StatusCode::FORBIDDEN,
             "Bu anketin sonuçlarını sadece anket sahibi görebilir.".to_string(),

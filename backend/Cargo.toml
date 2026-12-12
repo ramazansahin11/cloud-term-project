@@ -24,3 +24,6 @@ urlencoding = "2"
 # AWS S3 Presigned URL için
 aws-config = { version = "1", features = ["behavior-version-latest"] }
 aws-sdk-s3 = "1"
+
+# Microsoft Entra ID JWT doğrulama için
+jsonwebtoken = "9"

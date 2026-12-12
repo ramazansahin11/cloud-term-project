@@ -1,9 +1,10 @@
 use axum::{extract::State, http::StatusCode, Json};
 
-use crate::{models::PresignResponse, state::AppState};
+use crate::{auth::AuthUser, models::PresignResponse, state::AppState};
 
 pub async fn get_presigned_url(
     State(state): State<AppState>,
+    _user: AuthUser,
 ) -> Result<Json<PresignResponse>, (StatusCode, String)> {
     let (upload_url, key) = state
         .s3

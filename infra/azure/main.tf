@@ -60,6 +60,67 @@ resource "azurerm_key_vault" "kv" {
   soft_delete_retention_days = 7
 }
 
+# Terraform / CI-CD servis hesabına Key Vault secret yazma yetkisi
+resource "azurerm_role_assignment" "terraform_kv_officer" {
+  scope                = azurerm_key_vault.kv.id
+  role_definition_name = "Key Vault Secrets Officer"
+  principal_id         = data.azurerm_client_config.current.object_id
+}
+
+# Backend için User-Assigned Managed Identity (Container App oluşturulmadan önce RBAC atanabilmesi için)
+resource "azurerm_user_assigned_identity" "backend" {
+  name                = "id-${var.project_name}-api"
+  location            = azurerm_resource_group.app.location
+  resource_group_name = azurerm_resource_group.app.name
+}
+
+resource "azurerm_role_assignment" "backend_kv_reader" {
+  scope                = azurerm_key_vault.kv.id
+  role_definition_name = "Key Vault Secrets User"
+  principal_id         = azurerm_user_assigned_identity.backend.principal_id
+}
+
+# Key Vault Secret'ları (plain app setting yerine vault'ta saklanır)
+resource "azurerm_key_vault_secret" "cosmos_key" {
+  name         = "cosmos-key"
+  value        = azurerm_cosmosdb_account.db.primary_key
+  key_vault_id = azurerm_key_vault.kv.id
+  depends_on   = [azurerm_role_assignment.terraform_kv_officer]
+}
+
+resource "azurerm_key_vault_secret" "webhook_secret" {
+  name         = "webhook-secret"
+  value        = "change-me-after-deploy"
+  key_vault_id = azurerm_key_vault.kv.id
+  depends_on   = [azurerm_role_assignment.terraform_kv_officer]
+
+  lifecycle {
+    ignore_changes = [value]
+  }
+}
+
+resource "azurerm_key_vault_secret" "aws_access_key_id" {
+  name         = "aws-access-key-id"
+  value        = "change-me-after-deploy"
+  key_vault_id = azurerm_key_vault.kv.id
+  depends_on   = [azurerm_role_assignment.terraform_kv_officer]
+
+  lifecycle {
+    ignore_changes = [value]
+  }
+}
+
+resource "azurerm_key_vault_secret" "aws_secret_access_key" {
+  name         = "aws-secret-access-key"
+  value        = "change-me-after-deploy"
+  key_vault_id = azurerm_key_vault.kv.id
+  depends_on   = [azurerm_role_assignment.terraform_kv_officer]
+
+  lifecycle {
+    ignore_changes = [value]
+  }
+}
+
 # 4. Backend API (Azure Container Apps - Scale to Zero)
 resource "azurerm_log_analytics_workspace" "logs" {
   name                = "log-${var.project_name}"
@@ -83,7 +144,32 @@ resource "azurerm_container_app" "backend" {
   revision_mode                = "Single"
 
   identity {
-    type = "SystemAssigned"
+    type         = "UserAssigned"
+    identity_ids = [azurerm_user_assigned_identity.backend.id]
+  }
+
+  secret {
+    name                = "cosmos-key"
+    key_vault_secret_id = azurerm_key_vault_secret.cosmos_key.versionless_id
+    identity            = azurerm_user_assigned_identity.backend.id
+  }
+
+  secret {
+    name                = "webhook-secret"
+    key_vault_secret_id = azurerm_key_vault_secret.webhook_secret.versionless_id
+    identity            = azurerm_user_assigned_identity.backend.id
+  }
+
+  secret {
+    name                = "aws-access-key-id"
+    key_vault_secret_id = azurerm_key_vault_secret.aws_access_key_id.versionless_id
+    identity            = azurerm_user_assigned_identity.backend.id
+  }
+
+  secret {
+    name                = "aws-secret-access-key"
+    key_vault_secret_id = azurerm_key_vault_secret.aws_secret_access_key.versionless_id
+    identity            = azurerm_user_assigned_identity.backend.id
   }
 
   template {
@@ -95,6 +181,66 @@ resource "azurerm_container_app" "backend" {
       image  = "mcr.microsoft.com/azuredocs/containerapps-helloworld:latest"
       cpu    = 0.25
       memory = "0.5Gi"
+
+      env {
+        name  = "PORT"
+        value = "80"
+      }
+
+      env {
+        name  = "COSMOS_ENDPOINT"
+        value = azurerm_cosmosdb_account.db.endpoint
+      }
+
+      env {
+        name  = "COSMOS_DB"
+        value = azurerm_cosmosdb_sql_database.main.name
+      }
+
+      env {
+        name  = "COSMOS_CONTAINER"
+        value = azurerm_cosmosdb_sql_container.items.name
+      }
+
+      env {
+        name  = "AWS_REGION"
+        value = var.aws_region
+      }
+
+      env {
+        name  = "S3_BUCKET"
+        value = var.s3_bucket_name
+      }
+
+      env {
+        name  = "ENTRA_TENANT_ID"
+        value = data.azurerm_client_config.current.tenant_id
+      }
+
+      env {
+        name  = "ENTRA_CLIENT_ID"
+        value = var.entra_client_id
+      }
+
+      env {
+        name        = "COSMOS_KEY"
+        secret_name = "cosmos-key"
+      }
+
+      env {
+        name        = "WEBHOOK_SECRET"
+        secret_name = "webhook-secret"
+      }
+
+      env {
+        name        = "AWS_ACCESS_KEY_ID"
+        secret_name = "aws-access-key-id"
+      }
+
+      env {
+        name        = "AWS_SECRET_ACCESS_KEY"
+        secret_name = "aws-secret-access-key"
+      }
     }
   }
 
@@ -106,11 +252,18 @@ resource "azurerm_container_app" "backend" {
       latest_revision = true
     }
   }
-}
 
-# Backend Managed Identity'sine Key Vault okuma yetkisi
-resource "azurerm_role_assignment" "backend_kv_reader" {
-  scope                = azurerm_key_vault.kv.id
-  role_definition_name = "Key Vault Secrets User"
-  principal_id         = azurerm_container_app.backend.identity[0].principal_id
+  depends_on = [
+    azurerm_role_assignment.backend_kv_reader,
+    azurerm_key_vault_secret.cosmos_key,
+    azurerm_key_vault_secret.webhook_secret,
+    azurerm_key_vault_secret.aws_access_key_id,
+    azurerm_key_vault_secret.aws_secret_access_key,
+  ]
+
+  lifecycle {
+    ignore_changes = [
+      template[0].container[0].image,
+    ]
+  }
 }

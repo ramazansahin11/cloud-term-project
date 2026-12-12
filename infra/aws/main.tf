@@ -19,7 +19,7 @@ resource "aws_s3_bucket_cors_configuration" "uploads" {
   cors_rule {
     allowed_headers = ["*"]
     allowed_methods = ["PUT", "POST", "GET"]
-    allowed_origins = ["*"] # Canlıda Azure Static Web App URL'si ile sınırlandırılacak
+    allowed_origins = ["https://gentle-sea-0034da70f.4.azurestaticapps.net", "http://localhost:5173"]
     max_age_seconds = 3000
   }
 }
@@ -32,7 +32,31 @@ resource "aws_secretsmanager_secret" "webhook_secret" {
 
 resource "aws_secretsmanager_secret_version" "webhook_secret_val" {
   secret_id     = aws_secretsmanager_secret.webhook_secret.id
-  secret_string = jsonencode({ api_key = "change-me-after-deploy" })
+  secret_string = jsonencode({ webhook_secret = "change-me-after-deploy" })
+
+  lifecycle {
+    ignore_changes = [secret_string]
+  }
+}
+
+# 2b. Azure Backend için en az yetkili S3 Uploader IAM kullanıcısı (sadece uploads/* PutObject)
+resource "aws_iam_user" "s3_uploader" {
+  name = "${var.project_name}-s3-uploader"
+}
+
+resource "aws_iam_user_policy" "s3_uploader_put" {
+  name = "${var.project_name}-s3-uploader-put"
+  user = aws_iam_user.s3_uploader.name
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = ["s3:PutObject"]
+        Resource = "${aws_s3_bucket.uploads.arn}/uploads/*"
+      }
+    ]
+  })
 }
 
 # 3. Lambda IAM Role ve Yetkiler

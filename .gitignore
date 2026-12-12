@@ -17,5 +17,6 @@ __pycache__/
 .DS_Store
 
 
-# Documents
-CLOUD_TERM_PROJECT.mdinfra/aws/lambda_payload.zip
+# Documents & Artifacts
+CLOUD_TERM_PROJECT.md
+infra/aws/lambda_payload.zip

@@ -1,6 +1,11 @@
 name: Deploy Rust Backend (Azure Container Apps)
 
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - ".github/workflows/deploy-backend.yml"
   push:
     branches: [main]
     paths:
@@ -17,7 +22,29 @@ env:
   IMAGE_NAME: ghcr.io/ramazansahin11/cse415-survey-api
 
 jobs:
+  check:
+    name: Rust Check & Test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cargo Check
+        run: cargo check --locked
+
+      - name: Cargo Test
+        run: cargo test --locked
+
   build-and-deploy:
+    name: Build & Deploy Container App
+    needs: check
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -56,5 +83,4 @@ jobs:
           az containerapp update \
             --name ca-cse415app-api \
             --resource-group rg-cse415app \
-            --image "${{ env.IMAGE_NAME }}:${{ github.sha }}" \
-            --set-env-vars PORT=80
+            --image "${{ env.IMAGE_NAME }}:${{ github.sha }}"
