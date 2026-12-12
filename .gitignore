@@ -1,0 +1,21 @@
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+tfplan
+crash.log
+
+# Environment & Secrets
+.env
+.env.*
+
+# Dependencies & Build
+node_modules/
+dist/
+__pycache__/
+.DS_Store
+
+
+# Documents
+CLOUD_TERM_PROJECT.md
