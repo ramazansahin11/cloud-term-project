@@ -1,6 +1,6 @@
 use axum::{
     extract::{Path, State},
-    http::StatusCode,
+    http::{HeaderMap, StatusCode},
     Json,
 };
 use chrono::Utc;
@@ -47,9 +47,18 @@ pub fn build_survey(user_id: String, req: CreateSurveyRequest) -> Survey {
 
 pub async fn create_survey(
     State(state): State<AppState>,
+    headers: HeaderMap,
     Json(payload): Json<CreateSurveyRequest>,
 ) -> Result<(StatusCode, Json<Survey>), (StatusCode, String)> {
-    let survey = build_survey("admin-dev".to_string(), payload);
+    let user_id = headers
+        .get("x-user-id")
+        .and_then(|v| v.to_str().ok())
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty())
+        .unwrap_or("admin-dev")
+        .to_string();
+
+    let survey = build_survey(user_id, payload);
     state
         .cosmos
         .create_item(&survey.user_id, &survey)
@@ -62,7 +71,7 @@ pub async fn create_survey(
 pub async fn list_surveys(
     State(state): State<AppState>,
 ) -> Result<Json<Vec<Survey>>, (StatusCode, String)> {
-    let surveys: Vec<Survey> = state
+    let mut surveys: Vec<Survey> = state
         .cosmos
         .query_items(
             "SELECT * FROM c WHERE c.doc_type = 'survey'",
@@ -71,6 +80,7 @@ pub async fn list_surveys(
         .await
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
+    surveys.sort_by(|a, b| b.created_at.cmp(&a.created_at));
     Ok(Json(surveys))
 }
 
