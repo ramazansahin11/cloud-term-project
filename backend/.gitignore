@@ -1,0 +1,15 @@
+# Derleme çıktıları
+/target/
+
+# Debug sembolleri ve yedek dosyalar
+**/*.rs.bk
+*.pdb
+
+# Yerel ortam değişkenleri (Cosmos DB / AWS anahtarları sızmasın)
+.env
+.env.*
+
+# macOS / IDE dosyaları
+.DS_Store
+.idea/
+.vscode/

@@ -9,7 +9,7 @@ variable "aws_region" {
 }
 
 variable "azure_backend_url" {
-  description = "Azure Container App URL (Azure deploy edildikten sonra güncellenir)"
+  description = "Azure Container App URL"
   type        = string
-  default     = "https://placeholder.azurecontainerapps.io"
+  default     = "https://ca-cse415app-api.kindocean-dafaa4b3.swedencentral.azurecontainerapps.io"
 }
