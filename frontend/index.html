@@ -12,17 +12,19 @@
     button:hover, .btn:hover { background: #1d4ed8; }
     .btn-outline { background: #fff; color: #374151; border: 1px solid #d1d5db; }
     .btn-outline:hover { background: #f3f4f6; }
-    input[type="text"], input[type="file"] { width: 100%; padding: 0.5rem; margin: 0.4rem 0 0.8rem; border: 1px solid #d1d5db; border-radius: 6px; box-sizing: border-box; }
+    .btn-danger { background: #fee2e2; color: #b91c1c; }
+    input[type="text"], input[type="file"], select { width: 100%; padding: 0.5rem; margin: 0.35rem 0 0.7rem; border: 1px solid #d1d5db; border-radius: 6px; box-sizing: border-box; }
     .badge { display: inline-block; font-size: 0.75rem; padding: 0.15rem 0.5rem; border-radius: 999px; background: #e0e7ff; color: #3730a3; margin-left: 0.4rem; }
     .badge-aws { background: #fef3c7; color: #92400e; }
     .status { font-size: 0.85rem; margin-top: 0.5rem; color: #059669; }
     .error { color: #dc2626; }
+    .q-builder { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 0.85rem; margin-bottom: 0.75rem; }
     .survey-item { border-top: 1px solid #e5e7eb; padding: 1rem 0; }
-    .q-block { margin: 0.6rem 0; }
-    .opt-label { display: inline-flex; align-items: center; gap: 0.3rem; margin-right: 1rem; font-size: 0.9rem; cursor: pointer; }
-    .results-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 0.75rem; margin-top: 0.75rem; font-size: 0.88rem; }
+    .opt-label { display: block; margin: 0.35rem 0; font-size: 0.95rem; cursor: pointer; }
+    .results-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 0.85rem; margin-top: 0.75rem; font-size: 0.88rem; }
     .bar-wrap { background: #e2e8f0; border-radius: 4px; height: 8px; overflow: hidden; margin: 0.2rem 0 0.5rem; }
     .bar-fill { background: #2563eb; height: 100%; }
+    .hidden { display: none; }
   </style>
 </head>
 <body>
@@ -31,107 +33,213 @@
       <h2 style="margin:0;">Multi-Cloud Survey Platform</h2>
       <small style="color:#6b7280;">Azure SWA + Entra ID • Rust API (ACA) • Cosmos DB • AWS S3 & Lambda</small>
     </div>
-    <div id="auth-box">
-      <a class="btn" href="/.auth/login/aad">Entra ID ile Giriş Yap</a>
-    </div>
+    <div id="auth-box"></div>
   </header>
 
-  <section class="card">
-    <h3 style="margin-top:0;">Yeni Anket Oluştur (Azure Cosmos DB)</h3>
-    <input type="text" id="title" placeholder="Anket başlığı" />
-    <input type="text" id="question" placeholder="Soru metni (Evet / Hayır)" />
-    <button onclick="createSurvey()">Anketi Kaydet</button>
-    <div id="create-status" class="status"></div>
-  </section>
+  <!-- KATILIMCI (PUBLIC) EKRANI -->
+  <main id="public-view" class="hidden">
+    <section class="card" id="public-survey-card">Yükleniyor...</section>
+  </main>
 
-  <section class="card">
-    <h3 style="margin-top:0;">JSON Dosyası Yükle (AWS S3 &rarr; Lambda &rarr; Azure)</h3>
-    <input type="file" id="jsonFile" accept=".json" />
-    <button onclick="uploadJson()">S3'e Yükle ve İçe Aktar</button>
-    <div id="upload-status" class="status"></div>
-  </section>
+  <!-- ADMIN GİRİŞ EKRANI -->
+  <main id="login-gate" class="hidden">
+    <section class="card" style="text-align:center; padding:2.5rem 1.5rem;">
+      <h3 style="margin-top:0;">Anket Yönetim ve Analiz Paneli</h3>
+      <p style="color:#4b5563;">Yeni anket oluşturmak, paylaşım linki almak ve yanıt sonuçlarını analiz etmek için Microsoft Entra ID ile giriş yapın.</p>
+      <a class="btn" href="/.auth/login/aad">Microsoft Entra ID ile Giriş Yap</a>
+    </section>
+  </main>
 
-  <section class="card">
-    <div style="display:flex; justify-content:space-between; align-items:center;">
-      <h3 style="margin:0;">Anketler</h3>
-      <button class="btn-outline" onclick="loadSurveys()">Yenile</button>
-    </div>
-    <div id="surveys" style="margin-top:0.5rem;">Yükleniyor...</div>
-  </section>
+  <!-- ADMIN PANELİ (SADECE GİRİŞ YAPANLAR) -->
+  <main id="admin-view" class="hidden">
+    <section class="card">
+      <h3 style="margin-top:0;">Yeni Anket Oluştur</h3>
+      <input type="text" id="title" placeholder="Anket başlığı" />
+      <input type="text" id="description" placeholder="Açıklama (isteğe bağlı)" />
+      <div id="questions-container"></div>
+      <div style="display:flex; gap:0.5rem; margin-top:0.5rem;">
+        <button type="button" class="btn-outline" onclick="addQuestionRow()">+ Soru Ekle</button>
+        <button type="button" onclick="createSurvey()">Anketi Kaydet ve Link Oluştur</button>
+      </div>
+      <div id="create-status" class="status"></div>
+    </section>
+
+    <section class="card">
+      <h3 style="margin-top:0;">JSON Dosyası Yükle (AWS S3 &rarr; Lambda &rarr; Azure)</h3>
+      <input type="file" id="jsonFile" accept=".json" />
+      <button onclick="uploadJson()">S3'e Yükle ve İçe Aktar</button>
+      <div id="upload-status" class="status"></div>
+    </section>
+
+    <section class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 style="margin:0;">Anketlerim ve Sonuç Analizi</h3>
+        <button class="btn-outline" onclick="loadSurveys()">Yenile</button>
+      </div>
+      <div id="surveys" style="margin-top:0.5rem;">Yükleniyor...</div>
+    </section>
+  </main>
 
   <script>
     const API = "https://ca-cse415app-api.kindocean-dafaa4b3.swedencentral.azurecontainerapps.io";
     let currentUser = null;
+    let qCounter = 0;
 
-    async function loadUser() {
+    async function init() {
+      const params = new URLSearchParams(window.location.search);
+      const publicSurveyId = params.get("survey");
+
+      if (publicSurveyId) {
+        document.getElementById("public-view").classList.remove("hidden");
+        await loadPublicSurvey(publicSurveyId);
+        return;
+      }
+
       try {
         const res = await fetch("/.auth/me");
         const data = await res.json();
-        const user = data.clientPrincipal;
-        if (user && user.userDetails) {
-          currentUser = user.userDetails;
-          document.getElementById("auth-box").innerHTML =
-            `<span style="margin-right:0.75rem; font-size:0.9rem;">${currentUser}</span>` +
-            `<a class="btn btn-outline" href="/.auth/logout">Çıkış</a>`;
+        if (data.clientPrincipal && data.clientPrincipal.userDetails) {
+          currentUser = data.clientPrincipal.userDetails;
         }
       } catch (_) {}
+
+      if (!currentUser) {
+        document.getElementById("login-gate").classList.remove("hidden");
+        document.getElementById("auth-box").innerHTML = `<a class="btn" href="/.auth/login/aad">Giriş Yap</a>`;
+        return;
+      }
+
+      document.getElementById("auth-box").innerHTML =
+        `<span style="margin-right:0.75rem; font-size:0.9rem;">${currentUser}</span>` +
+        `<a class="btn btn-outline" href="/.auth/logout">Çıkış</a>`;
+      document.getElementById("admin-view").classList.remove("hidden");
+      addQuestionRow();
+      loadSurveys();
     }
 
-    async function loadSurveys() {
-      const container = document.getElementById("surveys");
-      try {
-        const res = await fetch(`${API}/api/surveys`);
-        const list = await res.json();
-        if (!list.length) { container.innerHTML = "<p>Henüz anket yok.</p>"; return; }
-        container.innerHTML = list.map(s => `
-          <div class="survey-item" id="survey-${s.id}">
-            <div>
-              <strong>${s.title}</strong>
-              <span class="badge ${s.userId === 'lambda-import' ? 'badge-aws' : ''}">${s.userId}</span>
-            </div>
-            <form onsubmit="submitVote(event, '${s.id}')" style="margin-top:0.5rem;">
-              ${(s.questions || []).map(q => `
-                <div class="q-block">
-                  <div style="margin-bottom:0.25rem; color:#374151;">${q.text}</div>
-                  ${(q.options || []).map(opt => `
-                    <label class="opt-label">
-                      <input type="radio" name="q-${q.id}" value="${opt}" required /> ${opt}
-                    </label>
-                  `).join("")}
-                </div>
-              `).join("")}
-              <div style="margin-top:0.6rem; display:flex; gap:0.5rem;">
-                <button type="submit">Oy Ver</button>
-                <button type="button" class="btn-outline" onclick="loadResults('${s.id}')">Sonuçları Gör</button>
-              </div>
-              <div id="vote-status-${s.id}" class="status"></div>
-            </form>
-            <div id="results-${s.id}"></div>
-          </div>
-        `).join("");
-      } catch (e) {
-        container.innerHTML = `<p class="error">Anketler yüklenemedi: ${e.message}</p>`;
+    // --- KATILIMCI (PUBLIC) AKIŞI ---
+    async function loadPublicSurvey(id) {
+      const card = document.getElementById("public-survey-card");
+      const res = await fetch(`${API}/api/public/surveys/${id}`);
+      if (!res.ok) {
+        card.innerHTML = `<p class="error">Anket bulunamadı veya link geçersiz.</p>`;
+        return;
       }
+      const s = await res.json();
+      card.innerHTML = `
+        <h2 style="margin-top:0;">${s.title}</h2>
+        ${s.description ? `<p style="color:#4b5563;">${s.description}</p>` : ""}
+        <form id="public-vote-form">
+          ${(s.questions || []).map((q, idx) => `
+            <div style="margin:1.25rem 0; padding-top:1rem; border-top:1px solid #f3f4f6;">
+              <strong>${idx + 1}. ${q.text}</strong>
+              <div style="margin-top:0.5rem;">
+                ${(q.options || []).map(opt => `
+                  <label class="opt-label">
+                    <input type="radio" name="q-${q.id}" value="${opt}" required /> ${opt}
+                  </label>
+                `).join("")}
+              </div>
+            </div>
+          `).join("")}
+          <button type="submit" style="margin-top:0.5rem;">Yanıtları Gönder</button>
+          <div id="public-status" class="status"></div>
+        </form>
+      `;
+
+      document.getElementById("public-vote-form").onsubmit = async (e) => {
+        e.preventDefault();
+        const status = document.getElementById("public-status");
+        const answers = {};
+        new FormData(e.target).forEach((val, key) => {
+          if (key.startsWith("q-")) answers[key.slice(2)] = val;
+        });
+        status.textContent = "Gönderiliyor..."; status.className = "status";
+        const voteRes = await fetch(`${API}/api/public/surveys/${id}/vote`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ answers })
+        });
+        if (voteRes.ok) {
+          card.innerHTML = `<h3 style="color:#059669; margin-top:0;">Teşekkürler!</h3><p>Yanıtlarınız başarıyla kaydedildi.</p>`;
+        } else {
+          status.textContent = "Hata: " + await voteRes.text();
+          status.className = "status error";
+        }
+      };
+    }
+
+    // --- ADMIN ANKET OLUŞTURUCU ---
+    function addQuestionRow() {
+      const id = ++qCounter;
+      const div = document.createElement("div");
+      div.className = "q-builder";
+      div.id = `q-row-${id}`;
+      div.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.3rem;">
+          <strong>Soru</strong>
+          <button type="button" class="btn-danger" style="padding:0.2rem 0.5rem; font-size:0.78rem;" onclick="this.closest('.q-builder').remove()">Sil</button>
+        </div>
+        <input type="text" class="q-text" placeholder="Soru metni" />
+        <select class="q-type" onchange="toggleOptions(this)">
+          <option value="binary">Evet / Hayır</option>
+          <option value="multiple_choice">Çoktan Seçmeli</option>
+        </select>
+        <input type="text" class="q-options hidden" placeholder="Seçenekleri virgülle ayırın (ör. AWS, Azure, GCP)" />
+      `;
+      document.getElementById("questions-container").appendChild(div);
+    }
+
+    function toggleOptions(selectEl) {
+      const optInput = selectEl.parentElement.querySelector(".q-options");
+      optInput.classList.toggle("hidden", selectEl.value !== "multiple_choice");
     }
 
     async function createSurvey() {
       const title = document.getElementById("title").value.trim();
-      const text = document.getElementById("question").value.trim();
+      const description = document.getElementById("description").value.trim() || null;
       const status = document.getElementById("create-status");
-      if (!title || !text) { status.textContent = "Başlık ve soru zorunludur."; status.className = "status error"; return; }
-      status.textContent = "Kaydediliyor..."; status.className = "status";
-      const headers = { "Content-Type": "application/json" };
-      if (currentUser) headers["X-User-Id"] = currentUser;
+      const rows = document.querySelectorAll(".q-builder");
+      const questions = [];
 
+      for (const row of rows) {
+        const text = row.querySelector(".q-text").value.trim();
+        const question_type = row.querySelector(".q-type").value;
+        if (!text) continue;
+        if (question_type === "multiple_choice") {
+          const options = row.querySelector(".q-options").value.split(",").map(s => s.trim()).filter(Boolean);
+          if (options.length < 2) {
+            status.textContent = "Çoktan seçmeli sorular için en az 2 seçenek girin.";
+            status.className = "status error";
+            return;
+          }
+          questions.push({ text, question_type, options });
+        } else {
+          questions.push({ text, question_type });
+        }
+      }
+
+      if (!title || !questions.length) {
+        status.textContent = "Anket başlığı ve en az 1 soru zorunludur.";
+        status.className = "status error";
+        return;
+      }
+
+      status.textContent = "Kaydediliyor..."; status.className = "status";
       const res = await fetch(`${API}/api/surveys`, {
         method: "POST",
-        headers,
-        body: JSON.stringify({ title, questions: [{ text, question_type: "binary" }] })
+        headers: { "Content-Type": "application/json", "X-User-Id": currentUser },
+        body: JSON.stringify({ title, description, questions })
       });
+
       if (res.ok) {
-        status.textContent = "Anket Cosmos DB'ye kaydedildi.";
+        const created = await res.json();
+        const shareUrl = `${window.location.origin}/?survey=${created.id}`;
+        status.innerHTML = `Anket kaydedildi! Paylaşım linki: <a href="${shareUrl}" target="_blank">${shareUrl}</a>`;
         document.getElementById("title").value = "";
-        document.getElementById("question").value = "";
+        document.getElementById("description").value = "";
+        document.getElementById("questions-container").innerHTML = "";
+        addQuestionRow();
         loadSurveys();
       } else {
         status.textContent = "Hata: " + await res.text();
@@ -139,41 +247,55 @@
       }
     }
 
-    async function submitVote(event, surveyId) {
-      event.preventDefault();
-      const form = event.target;
-      const status = document.getElementById(`vote-status-${surveyId}`);
-      const answers = {};
-      new FormData(form).forEach((val, key) => {
-        if (key.startsWith("q-")) answers[key.slice(2)] = val;
-      });
-      status.textContent = "Oy gönderiliyor..."; status.className = "status";
-      const res = await fetch(`${API}/api/public/surveys/${surveyId}/vote`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ answers })
-      });
-      if (res.ok) {
-        status.textContent = "Oyunuz kaydedildi!";
-        loadResults(surveyId);
-      } else {
-        status.textContent = "Hata: " + await res.text();
-        status.className = "status error";
-      }
+    async function loadSurveys() {
+      const container = document.getElementById("surveys");
+      const res = await fetch(`${API}/api/surveys`, { headers: { "X-User-Id": currentUser } });
+      if (!res.ok) { container.innerHTML = `<p class="error">Anketler yüklenemedi.</p>`; return; }
+      const list = await res.json();
+      if (!list.length) { container.innerHTML = "<p>Henüz anketiniz yok.</p>"; return; }
+
+      container.innerHTML = list.map(s => {
+        const shareUrl = `${window.location.origin}/?survey=${s.id}`;
+        return `
+          <div class="survey-item">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
+              <div>
+                <strong>${s.title}</strong>
+                <span class="badge ${s.userId === 'lambda-import' ? 'badge-aws' : ''}">${s.userId}</span>
+                <div style="font-size:0.82rem; color:#6b7280; margin-top:0.2rem;">${(s.questions || []).length} soru</div>
+              </div>
+              <div style="display:flex; gap:0.4rem;">
+                <button class="btn-outline" onclick="copyLink('${shareUrl}', this)">Linki Kopyala</button>
+                <button onclick="loadResults('${s.id}')">Sonuçları Analiz Et</button>
+              </div>
+            </div>
+            <div id="results-${s.id}"></div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function copyLink(url, btn) {
+      navigator.clipboard.writeText(url);
+      const old = btn.textContent;
+      btn.textContent = "Kopyalandı!";
+      setTimeout(() => btn.textContent = old, 1500);
     }
 
     async function loadResults(surveyId) {
       const box = document.getElementById(`results-${surveyId}`);
-      box.innerHTML = `<div class="results-box">Sonuçlar yükleniyor...</div>`;
-      const res = await fetch(`${API}/api/surveys/${surveyId}/results`);
-      if (!res.ok) { box.innerHTML = `<div class="results-box error">Sonuçlar alınamadı.</div>`; return; }
+      box.innerHTML = `<div class="results-box">Analiz yükleniyor...</div>`;
+      const res = await fetch(`${API}/api/surveys/${surveyId}/results`, {
+        headers: { "X-User-Id": currentUser }
+      });
+      if (!res.ok) { box.innerHTML = `<div class="results-box error">Sonuçlar alınamadı (${res.status}).</div>`; return; }
       const data = await res.json();
       box.innerHTML = `
         <div class="results-box">
-          <strong>Toplam Yanıt: ${data.total_responses}</strong>
-          ${data.results.map(r => `
-            <div style="margin-top:0.5rem;">
-              <div>${r.text}</div>
+          <strong>Toplam Katılımcı Yanıtı: ${data.total_responses}</strong>
+          ${data.results.map((r, i) => `
+            <div style="margin-top:0.75rem;">
+              <div><strong>${i + 1}. ${r.text}</strong></div>
               ${r.stats.map(st => `
                 <div style="font-size:0.82rem; color:#4b5563;">${st.option}: ${st.count} oy (${st.percentage}%)</div>
                 <div class="bar-wrap"><div class="bar-fill" style="width:${st.percentage}%;"></div></div>
@@ -205,8 +327,7 @@
       }
     }
 
-    loadUser();
-    loadSurveys();
+    init();
   </script>
 </body>
 </html>
