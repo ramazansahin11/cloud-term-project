@@ -11,5 +11,5 @@ variable "location" {
 variable "swa_location" {
   description = "Static Web Apps sadece belirli bölgeleri destekler"
   type        = string
-  default     = "westeurope"
+  default     = "eastus2"
 }
