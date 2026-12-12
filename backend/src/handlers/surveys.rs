@@ -65,7 +65,7 @@ pub async fn list_surveys(
     let surveys: Vec<Survey> = state
         .cosmos
         .query_items(
-            "SELECT * FROM c WHERE c.doc_type = 'survey' ORDER BY c.created_at DESC",
+            "SELECT * FROM c WHERE c.doc_type = 'survey'",
             vec![],
         )
         .await

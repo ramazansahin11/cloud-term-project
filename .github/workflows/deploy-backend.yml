@@ -53,13 +53,6 @@ jobs:
 
       - name: Deploy to Azure Container Apps
         run: |
-          az containerapp registry set \
-            --name ca-cse415app-api \
-            --resource-group rg-cse415app \
-            --server ghcr.io \
-            --username "${{ github.actor }}" \
-            --password "${{ secrets.GITHUB_TOKEN }}"
-
           az containerapp update \
             --name ca-cse415app-api \
             --resource-group rg-cse415app \
