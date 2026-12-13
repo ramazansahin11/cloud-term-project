@@ -2,7 +2,7 @@
 
 A lightweight, serverless-first, multi-cloud survey creation, sharing, and real-time analytics platform built across **Microsoft Azure** and **Amazon Web Services (AWS)**.
 
-> **Demo Video:** _[Add YouTube unlisted / OneDrive / Google Drive link here (max 10 min)]_
+> **Demo Video:** https://youtu.be/99TS9_Pw1eM
 
 ---
 
@@ -133,8 +133,14 @@ All application cloud resources are provisioned via Terraform (`infra/azure` and
 | **Total Estimated Cost** | | **< $1.00 / month** |
 
 ### Actual Cost Screenshots
-- _[Add Azure Cost Management screenshot here]_
-- _[Add AWS Billing / Budgets screenshot here]_
+
+- **Azure Actual Cost (`< $0.01`):** Cosmos DB `$0.00`, Log Analytics `$0.00`, Key Vault `< $0.01`, Storage `< $0.01`.
+
+  ![Azure Cost Management](docs/azure-cost.png)
+
+- **AWS Actual Cost (`$0.02` month-to-date, `$0.06` forecasted):**
+
+  ![AWS Billing Cost Breakdown](docs/aws-cost.png)
 
 ---
 
